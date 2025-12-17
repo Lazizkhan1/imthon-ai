@@ -9,11 +9,13 @@ schema_view = get_schema_view(
     openapi.Info(
         title="Imtihon API",
         default_version="v1",
-        description="Here to use these endpoints use domain + api + the endpoint from swagger docs "
-        "e.g https://imtihon.divspan.uz/imtihon/crud/api/auth/external-login/ for students to login by hemis username and password",
+        description=(
+            "Here to use these endpoints use domain + api + the endpoint from swagger docs "
+            "e.g https://imtihon.divspan.uz/imtihon/crud/api/auth/external-login/ for students to login by hemis username and password"
+        ),
     ),
     public=True,
-    url=f"https://{os.environ.get("HOST", "localhost")}",
+    url=f"https://{os.environ.get('HOST', 'localhost')}",
     permission_classes=(permissions.AllowAny,),
     patterns=[
         path("imtihon/crud/api/course/", include("course.urls")),
@@ -28,14 +30,6 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
-    path(
-        "",
-        schema_view.with_ui("swagger", cache_timeout=0),
-        name="schema-swagger-ui",
-    ),
-    path(
-        "redoc/",
-        schema_view.with_ui("redoc", cache_timeout=0),
-        name="schema-redoc",
-    ),
+    path("", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui"),
+    path("redoc/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
 ]

@@ -3,7 +3,12 @@ from fastapi.responses import HTMLResponse
 from routes.websocket_main import router as websocket_router
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+# Expose Swagger/OpenAPI explicitly
+app = FastAPI(
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
 
 app.include_router(websocket_router)
 app.add_middleware(
@@ -26,4 +31,3 @@ def index():
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "service": "FastAPI AI Service"}
-
