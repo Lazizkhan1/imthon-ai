@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Monitoring System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 2rem;
+            width: 90%;
+            max-width: 1200px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+            font-size: 2.5rem;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        .video-section {
+            position: relative;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #videoElement {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .video-overlay.hidden {
+            display: none;
+        }
+
+        .controls-panel {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 1.5rem;
+            border-left: 5px solid #667eea;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-panel {
+            background: white;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid #28a745;
+        }
+
+        .status-panel.warning {
+            border-left-color: #ffc107;
+        }
+
+        .status-panel.error {
+            border-left-color: #dc3545;
+        }
+
+        .status-panel.info {
+            border-left-color: #17a2b8;
+        }
+
+        .status-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        .status-message {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .logs-section {
+            background: #1a1a1a;
+            color: #00ff00;
+            border-radius: 10px;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+
+        .log-entry {
+            margin-bottom: 0.25rem;
+            word-wrap: break-word;
+        }
+
+        .timestamp {
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .registration-section {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .registration-section h3 {
+            color: #856404;
+            margin-bottom: 1rem;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 0.8rem;
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-input-label:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                width: 95%;
+                padding: 1rem;
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎓 Exam Monitoring System</h1>
+            <p>Secure exam proctoring with face verification and real-time monitoring</p>
+        </div>
+
+        <!-- Student Registration Section -->
+        <div class="registration-section">
+            <h3>📝 Student Registration</h3>
+            <div class="form-group">
+                <label for="regStudentId">Student ID for Registration:</label>
+                <input type="text" id="regStudentId" placeholder="Enter student ID">
+            </div>
+            <div class="form-group">
+                <label for="studentImage">Student Photo:</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="studentImage" class="file-input" accept="image/*">
+                    <label for="studentImage" class="file-input-label">
+                        📷 Click to upload student photo
+                    </label>
+                </div>
+                <img id="imagePreview" class="preview-image" style="display: none;">
+            </div>
+            <button class="btn btn-secondary" onclick="registerStudent()">Register Student</button>
+        </div>
+
+        <div class="main-content">
+            <div class="video-section">
+                <div class="video-container">
+                    <canvas id="videoElement" width="640" height="480"></canvas>
+                    <div id="videoOverlay" class="video-overlay">
+                        <div>
+                            <h3>📹 Camera Ready</h3>
+                            <p>Click "Start Camera" to begin</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <h3>🎮 Controls</h3>
+
+                <div class="status-panel" id="statusPanel">
+                    <div class="status-title">System Status</div>
+                    <div class="status-message" id="statusMessage">Ready to start</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="wsUrl">WebSocket URL:</label>
+                    <input type="text" id="wsUrl" value="wss://imtihon.divspan.uz/imtihon/ai/ws">
+                </div>
+
+                <div class="form-group">
+                    <label for="sessionId">Session ID:</label>
+                    <input type="text" id="sessionId" placeholder="exam_session_123">
+                </div>
+
+                <div class="form-group">
+                    <label for="studentId">Student ID:</label>
+                    <input type="text" id="studentId" placeholder="student_456">
+                </div>
+
+                <div class="form-group">
+                    <label for="frameRate">Frame Rate (FPS):</label>
+                    <select id="frameRate">
+                        <option value="5">5 FPS</option>
+                        <option value="10" selected>10 FPS</option>
+                        <option value="15">15 FPS</option>
+                        <option value="30">30 FPS</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-primary" id="startCameraBtn" onclick="startCamera()">
+                    📹 Start Camera
+                </button>
+
+                <button class="btn btn-primary" id="connectBtn" onclick="connectWebSocket()" disabled>
+                    🔗 Connect to Exam
+                </button>
+
+                <button class="btn btn-danger" id="disconnectBtn" onclick="disconnectWebSocket()" disabled>
+                    ❌ Disconnect
+                </button>
+
+                <div class="logs-section">
+                    <div style="margin-bottom: 0.5rem; color: #00ff00; font-weight: bold;">📋 System Logs:</div>
+                    <div id="logs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let websocket = null;
+        let canvas = null;
+        let ctx = null;
+        let video = null;
+        let stream = null;
+        let isConnected = false;
+        let frameInterval = null;
+
+        // Initialize canvas
+        window.onload = function () {
+            canvas = document.getElementById('videoElement');
+            ctx = canvas.getContext('2d');
+            updateStatus('Ready to start', 'info');
+        };
+
+        // Image preview for registration
+        document.getElementById('studentImage').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const preview = document.getElementById('imagePreview');
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+
+                // Update label
+                const label = document.querySelector('.file-input-label');
+                label.textContent = `📷 ${file.name}`;
+            }
+        });
+
+        async function registerStudent() {
+            const studentId = document.getElementById('regStudentId').value.trim();
+            const imageFile = document.getElementById('studentImage').files[0];
+
+            if (!studentId || !imageFile) {
+                updateStatus('Please provide student ID and photo', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('student_id', studentId);
+            formData.append('image', imageFile);
+
+            try {
+                updateStatus('Registering student...', 'info');
+
+                const response = await fetch('https://imtihon.divspan.uz/imtihon/ai/student/register?student_id={}', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    updateStatus(`Registration successful: ${result.message}`, 'success');
+                    addLog(`✅ Student ${studentId} registered successfully`);
+                } else {
+                    updateStatus(`Registration failed: ${result.detail}`, 'error');
+                    addLog(`❌ Registration failed: ${result.detail}`);
+                }
+            } catch (error) {
+                updateStatus(`Registration error: ${error.message}`, 'error');
+                addLog(`❌ Registration error: ${error.message}`);
+            }
+        }
+
+        async function startCamera() {
+            try {
+                updateStatus('Starting camera...', 'info');
+
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: 640,
+                        height: 480,
+                        facingMode: 'user'
+                    },
+                    audio: false
+                });
+
+                video = document.createElement('video');
+                video.srcObject = stream;
+                video.play();
+
+                video.onloadedmetadata = function () {
+                    document.getElementById('videoOverlay').classList.add('hidden');
+                    updateStatus('Camera started successfully', 'success');
+                    document.getElementById('startCameraBtn').disabled = true;
+                    document.getElementById('connectBtn').disabled = false;
+                    addLog('📹 Camera started successfully');
+
+                    // Start drawing video to canvas
+                    drawVideoFrame();
+                };
+
+            } catch (error) {
+                updateStatus(`Camera error: ${error.message}`, 'error');
+                addLog(`❌ Camera error: ${error.message}`);
+            }
+        }
+
+        function drawVideoFrame() {
+            if (video && video.readyState === video.HAVE_ENOUGH_DATA) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(drawVideoFrame);
+        }
+
+        function connectWebSocket() {
+            const wsUrl = document.getElementById('wsUrl').value.trim();
+            const sessionId = document.getElementById('sessionId').value.trim();
+            const studentId = document.getElementById('studentId').value.trim();
+
+            if (!wsUrl || !sessionId || !studentId) {
+                updateStatus('Please fill in all connection details', 'error');
+                return;
+            }
+
+            if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) {
+                updateStatus('Please start camera first', 'error');
+                return;
+            }
+
+            try {
+                // Construct the proper URL with query parameters
+                const fullUrl = `${wsUrl}?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
+                console.log('Connecting to WebSocket:', fullUrl);
+                addLog(`🔗 Connecting to: ${fullUrl}`);
+
+                websocket = new WebSocket(fullUrl);
+
+
+                websocket.onopen = function () {
+                    updateStatus('Connected - Face verification in progress...', 'info');
+                    isConnected = true;
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                    addLog(`✅ Connected to WebSocket: ${sessionId}`);
+
+                    // Start sending frames
+                    startFrameCapture();
+                };
+
+                websocket.onmessage = function (event) {
+                    if (event.data instanceof ArrayBuffer) {
+                        // Received processed frame - display it
+                        const blob = new Blob([event.data], { type: 'image/jpeg' });
+                        const url = URL.createObjectURL(blob);
+                        const img = new Image();
+                        img.onload = function () {
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            URL.revokeObjectURL(url);
+                        };
+                        img.src = url;
+                    } else {
+                        // Received text message (status updates)
+                        try {
+                            const data = JSON.parse(event.data);
+                            handleStatusMessage(data);
+                        } catch (e) {
+                            addLog(`📨 Message: ${event.data}`);
+                        }
+                    }
+                };
+
+                websocket.onerror = function (error) {
+                    updateStatus('WebSocket error occurred', 'error');
+                    addLog(`❌ WebSocket error: ${error}`);
+                    console.error('WebSocket error:', error);
+                };
+
+                websocket.onclose = function (event) {
+                    updateStatus('Connection closed', 'warning');
+                    isConnected = false;
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+
+                    if (frameInterval) {
+                        clearInterval(frameInterval);
+                        frameInterval = null;
+                    }
+
+                    addLog(`🔌 Connection closed: ${event.code} - ${event.reason}`);
+                };
+
+            } catch (error) {
+                updateStatus(`Connection error: ${error.message}`, 'error');
+                addLog(`❌ Connection error: ${error.message}`);
+            }
+        }
+        function handleStatusMessage(data) {
+            const { status, message } = data;
+
+            switch (status) {
+                case 'verification_required':
+                    updateStatus('Face verification required - Look at camera', 'warning');
+                    addLog(`🔍 ${message}`);
+                    break;
+                case 'verification_in_progress':
+                    updateStatus(message, 'warning');
+                    addLog(`⏳ ${message}`);
+                    break;
+                case 'verification_success':
+                    updateStatus('Face verified - Monitoring started', 'success');
+                    addLog(`✅ ${message}`);
+                    break;
+                case 'verification_failed':
+                    updateStatus('Face verification failed', 'error');
+                    addLog(`❌ ${message}`);
+                    break;
+                case 'monitoring_started':
+                    updateStatus('Exam monitoring active', 'success');
+                    addLog(`🎯 ${message}`);
+                    break;
+                case 'error':
+                    updateStatus(message, 'error');
+                    addLog(`❌ Error: ${message}`);
+                    break;
+                default:
+                    addLog(`📨 ${status}: ${message}`);
+            }
+        }
+
+        function startFrameCapture() {
+            const fps = parseInt(document.getElementById('frameRate').value);
+            const interval = 1000 / fps;
+
+            frameInterval = setInterval(() => {
+                if (websocket && websocket.readyState === WebSocket.OPEN && video) {
+                    captureAndSendFrame();
+                }
+            }, interval);
+        }
+
+        function captureAndSendFrame() {
+            // Create a temporary canvas to capture the current frame
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 640;
+            tempCanvas.height = 480;
+            const tempCtx = tempCanvas.getContext('2d');
+
+            // Draw current video frame
+            tempCtx.drawImage(video, 0, 0, 640, 480);
+
+            // Convert to blob and send
+            tempCanvas.toBlob((blob) => {
+                if (blob && websocket && websocket.readyState === WebSocket.OPEN) {
+                    websocket.send(blob);
+                }
+            }, 'image/jpeg', 0.8);
+        }
+
+        function disconnectWebSocket() {
+            if (websocket) {
+                websocket.close();
+            }
+            if (frameInterval) {
+                clearInterval(frameInterval);
+                frameInterval = null;
+            }
+            updateStatus('Disconnected', 'warning');
+            addLog('🔌 Manually disconnected');
+        }
+
+        function updateStatus(message, type = 'info') {
+            const statusPanel = document.getElementById('statusPanel');
+            const statusMessage = document.getElementById('statusMessage');
+
+            statusPanel.className = `status-panel ${type} fade-in`;
+            statusMessage.textContent = message;
+
+            if (type === 'info') {
+                statusPanel.classList.add('pulse');
+                setTimeout(() => statusPanel.classList.remove('pulse'), 2000);
+            }
+        }
+
+        function addLog(message) {
+            const logs = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry fade-in';
+            logEntry.innerHTML = `<span class="timestamp">[${timestamp}]</span> ${message}`;
+
+            logs.appendChild(logEntry);
+            logs.scrollTop = logs.scrollHeight;
+
+            // Limit logs to last 50 entries
+            while (logs.children.length > 50) {
+                logs.removeChild(logs.firstChild);
+            }
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function () {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            if (websocket) {
+                websocket.close();
+            }
+        });
+    </script>
+</body>
+
+</html>

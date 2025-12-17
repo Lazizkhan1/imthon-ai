@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Student Cheat Checker</title>
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background: #f9faff;
+            padding: 20px;
+        }
+
+        video,
+        img {
+            width: 420px;
+            border-radius: 10px;
+            margin: 10px;
+        }
+
+        #warning {
+            color: red;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        #status {
+            color: blue;
+            font-size: 1.1em;
+            margin: 10px 0;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 5px;
+            display: inline-block;
+        }
+
+        .input-group {
+            margin: 10px 0;
+        }
+
+        .input-group label {
+            display: inline-block;
+            width: 100px;
+            text-align: right;
+            margin-right: 10px;
+        }
+
+        .input-group input {
+            padding: 5px;
+            width: 200px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1976D2;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Student Cheat Checker (YOLOv8n, FastAPI, Real-Time)</h2>
+
+    <div class="input-group">
+        <label for="sessionId">Session ID:</label>
+        <input type="text" id="sessionId" value="session_123" placeholder="Enter session ID">
+    </div>
+
+    <div class="input-group">
+        <label for="studentId">Student ID:</label>
+        <input type="text" id="studentId" value="student_456" placeholder="Enter student ID">
+    </div>
+
+    <div id="status">Ready to start monitoring...</div>
+
+    <video id="video" autoplay muted></video><br>
+    <img id="result" /><br>
+    <span id="warning"></span>
+
+    <p>
+        <button id="startBtn" onclick="start()">Start</button>
+        <button id="stopBtn" onclick="stop()" disabled>Stop</button>
+    </p>
+
+    <div id="messages"
+        style="max-height: 200px; overflow-y: auto; text-align: left; background: #f5f5f5; padding: 10px; margin: 20px; border-radius: 5px;">
+        <strong>Messages:</strong><br>
+    </div>
+
+    <script>
+        let ws, video = document.getElementById('video'), result = document.getElementById('result'), warning = document.getElementById('warning');
+        let status = document.getElementById('status'), messages = document.getElementById('messages');
+        let startBtn = document.getElementById('startBtn'), stopBtn = document.getElementById('stopBtn');
+        let running = false, stream = null;
+
+        function addMessage(msg, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'black';
+            messages.innerHTML += `<div style="color: ${color}">[${timestamp}] ${msg}</div>`;
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        async function start() {
+            const sessionId = document.getElementById('sessionId').value.trim();
+            const studentId = document.getElementById('studentId').value.trim();
+
+            if (!sessionId || !studentId) {
+                alert('Please enter both Session ID and Student ID');
+                return;
+            }
+
+            if (running) return;
+            running = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+
+            warning.textContent = '';
+            status.textContent = 'Connecting...';
+            addMessage('Attempting to connect...', 'info');
+
+            // Create WebSocket connection with query parameters
+            const wsUrl = `wss://imtihon.divspan.uz/imtihon/ai/ws?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
+            ws = new WebSocket(wsUrl);
+
+            ws.binaryType = "blob";
+
+            ws.onopen = () => {
+                status.textContent = 'Connected - Starting verification...';
+                addMessage('WebSocket connected successfully', 'success');
+            };
+
+            ws.onmessage = e => {
+                if (e.data instanceof Blob) {
+                    // Received binary Blob (JPEG) - processed frame
+                    let url = URL.createObjectURL(e.data);
+                    if (result.src) {
+                        URL.revokeObjectURL(result.src); // Clean up previous URL
+                    }
+                    result.src = url;
+                } else if (typeof e.data === "string") {
+                    try {
+                        // Parse JSON messages from server
+                        const data = JSON.parse(e.data);
+
+                        switch (data.status) {
+                            case 'verification_required':
+                                status.textContent = 'Face verification required';
+                                addMessage(data.message, 'info');
+                                break;
+                            case 'verification_in_progress':
+                                status.textContent = 'Verifying face...';
+                                addMessage(data.message, 'info');
+                                break;
+                            case 'verification_success':
+                                status.textContent = 'Verification successful - Monitoring active';
+                                addMessage(data.message, 'success');
+                                break;
+                            case 'verification_failed':
+                                status.textContent = 'Verification failed';
+                                addMessage(data.message, 'error');
+                                warning.textContent = 'Face verification failed!';
+                                break;
+                            case 'monitoring_started':
+                                status.textContent = 'Monitoring active';
+                                addMessage(data.message, 'success');
+                                break;
+                            case 'error':
+                                status.textContent = 'Error occurred';
+                                addMessage(data.message, 'error');
+                                warning.textContent = data.message;
+                                break;
+                            default:
+                                addMessage(`Server: ${data.message || JSON.stringify(data)}`, 'info');
+                        }
+                    } catch (err) {
+                        // Handle non-JSON string messages (legacy warning format)
+                        if (e.data.startsWith("WARNING:")) {
+                            warning.textContent = e.data.replace("WARNING:", "");
+                            addMessage(e.data, 'error');
+                        } else {
+                            addMessage(`Server message: ${e.data}`, 'info');
+                        }
+                    }
+                }
+            };
+
+            ws.onerror = (error) => {
+                status.textContent = 'Connection error';
+                addMessage('WebSocket error occurred', 'error');
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onclose = (event) => {
+                running = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                status.textContent = 'Disconnected';
+                addMessage(`Connection closed (Code: ${event.code}, Reason: ${event.reason || 'Unknown'})`, 'error');
+                warning.textContent = "Connection closed!";
+
+                // Clean up stream
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    video.srcObject = null;
+                }
+            };
+
+            try {
+                // Access webcam
+                stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                video.srcObject = stream;
+                addMessage('Camera access granted', 'success');
+
+                // Wait for video to be ready
+                video.addEventListener('loadedmetadata', () => {
+                    // Send frames at ~10 FPS
+                    let canvas = document.createElement("canvas");
+                    canvas.width = 480;
+                    canvas.height = 360;
+                    let ctx = canvas.getContext("2d");
+
+                    async function sendFrame() {
+                        if (!running || ws.readyState !== WebSocket.OPEN) return;
+
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                        // Convert canvas to Blob (JPEG format)
+                        canvas.toBlob(blob => {
+                            if (blob && running && ws.readyState === WebSocket.OPEN) {
+                                ws.send(blob);
+                            }
+                        }, "image/jpeg", 0.75);
+
+                        if (running) {
+                            setTimeout(sendFrame, 100); // ~10 FPS
+                        }
+                    }
+
+                    // Start sending frames once video is ready
+                    setTimeout(sendFrame, 1000); // Give WebSocket time to fully connect
+                });
+
+            } catch (err) {
+                status.textContent = 'Camera access denied';
+                addMessage('Failed to access camera: ' + err.message, 'error');
+                running = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+        }
+
+        function stop() {
+            if (!running) return;
+
+            running = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            if (ws) {
+                ws.close();
+            }
+
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+
+            status.textContent = 'Stopped';
+            warning.textContent = '';
+            addMessage('Monitoring stopped by user', 'info');
+        }
+        // Handle page unload
+        window.addEventListener('beforeunload', () => {
+            stop();
+        });
+    </script>
+</body>
+
+</html>
