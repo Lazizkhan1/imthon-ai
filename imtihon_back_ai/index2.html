@@ -136,7 +136,7 @@
             addMessage('Attempting to connect...', 'info');
 
             // Create WebSocket connection with query parameters
-            const wsUrl = `wss://imtihon.divspan.uz/imtihon/ai/ws?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
+            const wsUrl = `wss://localhost/imtihon/ai/ws?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
             ws = new WebSocket(wsUrl);
 
             ws.binaryType = "blob";

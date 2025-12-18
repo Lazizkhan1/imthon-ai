@@ -8,7 +8,7 @@ from typing import AsyncGenerator
 load_dotenv()
 
 # Database configuration for async
-DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_HOST = os.getenv("DB_HOST", "postgres_fastapi")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME")
 DB_USER = os.getenv("DB_USER")

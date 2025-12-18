@@ -1102,7 +1102,7 @@ python manage.py your_custom_command
 ### Docker Production Deployment
 
 ```bash
-docker-compose -f docker-compose.prod.yml up -d
+docker-compose -f docker-compose.yml up -d
 ```
 
 ### Collect Static Files

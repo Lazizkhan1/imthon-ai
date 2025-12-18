@@ -9,16 +9,22 @@ from typing import Optional, Tuple
 class FaceRecognitionUtils:
     """Utility class for face recognition operations"""
 
+    EMBEDDING_DIM = 128
+
     @staticmethod
     def extract_face_embedding(image_data: bytes) -> Optional[np.ndarray]:
         """
-        Extract face embedding from image bytes
-        Returns 128-dimensional face encoding or None if no face found
+        Extract face embedding from image bytes.
+
+        Returns a 128-dimensional face encoding (dtype=float32) or None if no face found.
         """
         try:
             # Decode image from bytes
             npimg = np.frombuffer(image_data, np.uint8)
             image = cv2.imdecode(npimg, cv2.IMREAD_COLOR)
+
+            if image is None:
+                return None
 
             # Convert BGR to RGB (face_recognition expects RGB)
             rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
@@ -32,39 +38,54 @@ class FaceRecognitionUtils:
             # Extract face encodings (use first face if multiple found)
             face_encodings = face_recognition.face_encodings(rgb_image, face_locations)
 
-            if face_encodings:
-                # Convert to 512-dimensional vector to match your database
-                encoding_128d = face_encodings[0]
-                # Pad or extend to 512 dimensions (you can modify this based on your needs)
-                encoding_512d = np.pad(encoding_128d, (0, 512 - 128), "constant")
-                return encoding_512d
+            if not face_encodings:
+                return None
 
-            return None
+            # IMPORTANT:
+            # face_recognition encodings are 128-D. Padding them with zeros to 512-D will
+            # artificially inflate cosine similarity (most dimensions are identical zeros).
+            encoding_128d = np.asarray(face_encodings[0], dtype=np.float32)
+
+            if encoding_128d.shape[0] != FaceRecognitionUtils.EMBEDDING_DIM:
+                return None
+
+            return encoding_128d
 
         except Exception as e:
             print(f"Error extracting face embedding: {e}")
             return None
 
     @staticmethod
+    def _l2_normalize(vec: np.ndarray, eps: float = 1e-12) -> Optional[np.ndarray]:
+        vec = np.asarray(vec, dtype=np.float32).reshape(-1)
+        norm = float(np.linalg.norm(vec))
+        if not np.isfinite(norm) or norm < eps:
+            return None
+        return vec / norm
+
+    @staticmethod
     def compare_faces(
         embedding1: np.ndarray, embedding2: np.ndarray, threshold: float = 0.6
     ) -> Tuple[bool, float]:
         """
-        Compare two face embeddings using cosine similarity
-        Returns (is_match, similarity_score)
+        Compare two face embeddings using cosine similarity.
+
+        Returns (is_match, similarity_score).
         """
         try:
-            # Reshape embeddings for cosine similarity calculation
-            emb1 = embedding1.reshape(1, -1)
-            emb2 = embedding2.reshape(1, -1)
+            e1 = FaceRecognitionUtils._l2_normalize(embedding1)
+            e2 = FaceRecognitionUtils._l2_normalize(embedding2)
 
-            # Calculate cosine similarity
-            similarity = cosine_similarity(emb1, emb2)[0][0]
+            if e1 is None or e2 is None:
+                return False, 0.0
 
-            # Check if similarity meets threshold
+            # Dimension guard (prevents comparing 128-D vs 512-D data)
+            if e1.shape[0] != e2.shape[0]:
+                return False, 0.0
+
+            similarity = float(cosine_similarity(e1.reshape(1, -1), e2.reshape(1, -1))[0][0])
             is_match = similarity >= threshold
-
-            return is_match, float(similarity)
+            return is_match, similarity
 
         except Exception as e:
             print(f"Error comparing faces: {e}")

@@ -211,7 +211,7 @@ async def verify_student_face(
         return False
 
 
-@router.websocket("/imtihon/ai/ws")
+@router.websocket("/ws")
 async def websocket_endpoint(
     websocket: WebSocket, session_id: str = Query(...), student_id: str = Query(...)
 ):
@@ -398,7 +398,7 @@ import numpy as np
 import httpx
 
 
-@router.post("/imtihon/ai/student/register")
+@router.post("/student/register")
 async def register_student_face(
     student_id: str,
     image: UploadFile = File(...),
@@ -408,35 +408,36 @@ async def register_student_face(
     """
     Register a student's face in the database
     """
+
     try:
-        if not authorization:
-            raise HTTPException(status_code=401, detail="Authorization header missing")
-
-        # Example: "Bearer <token>"
-        token = (
-            authorization.split("Bearer ")[-1]
-            if authorization.startswith("Bearer ")
-            else authorization
-        )
-        async with httpx.AsyncClient() as client:
-            result = await client.get(
-                "http://django:8000/imtihon/crud/api/students/me/",
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        if result.status_code != 200:
-            raise HTTPException(
-                status_code=result.status_code,
-                detail=f"Failed to fetch student: {result.text}",
-            )
-
-        status_code = result.status_code
-        result = result.json()
-        student_id_result = result["student_id_number"]
-        if student_id_result != student_id:
-            raise HTTPException(
-                status_code=status_code,
-                detail=f"You are not: {result['first_name']}",
-            )
+        # if not authorization:
+        #     raise HTTPException(status_code=401, detail="Authorization header missing")
+        #
+        # # Example: "Bearer <token>"
+        # token = (
+        #     authorization.split("Bearer ")[-1]
+        #     if authorization.startswith("Bearer ")
+        #     else authorization
+        # )
+        # async with httpx.AsyncClient() as client:
+        #     result = await client.get(
+        #         "http://django:8000/imtihon/crud/api/students/me/",
+        #         headers={"Authorization": f"Bearer {token}"},
+        #     )
+        # if result.status_code != 200:
+        #     raise HTTPException(
+        #         status_code=result.status_code,
+        #         detail=f"Failed to fetch student: {result.text}",
+        #     )
+        #
+        # status_code = result.status_code
+        # result = result.json()
+        # student_id_result = result["student_id_number"]
+        # if student_id_result != student_id:
+        #     raise HTTPException(
+        #         status_code=status_code,
+        #         detail=f"You are not: {result['first_name']}",
+        #     )
 
         # Validate file type
         if not image.content_type.startswith("image/"):
@@ -468,16 +469,16 @@ async def register_student_face(
             )
             db.add(new_student_face)
             message = "Student face registered successfully"
-        async with httpx.AsyncClient() as client:
-            result = await client.post(
-                "http://django:8000/imtihon/crud/api/students/verification/updae-face-verification/",
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        if result.status_code != 200:
-            raise HTTPException(
-                status_code=result.status_code,
-                detail=f"Failed to update verification of student: {result.text}",
-            )
+        # async with httpx.AsyncClient() as client:
+        #     result = await client.post(
+        #         "http://django:8000/imtihon/crud/api/students/verification/updae-face-verification/",
+        #         headers={"Authorization": f"Bearer {token}"},
+        #     )
+        # if result.status_code != 200:
+        #     raise HTTPException(
+        #         status_code=result.status_code,
+        #         detail=f"Failed to update verification of student: {result.text}",
+        #     )
 
         await db.commit()
         return {"message": message, "student_id": student_id}
@@ -489,7 +490,7 @@ async def register_student_face(
         raise HTTPException(status_code=500, detail=f"Registration failed: {str(e)}")
 
 
-@router.get("/imtihon/ai/student/{student_id}/verify")
+@router.get("/student/{student_id}/verify")
 async def get_student_for_verification(
     student_id: str, db: AsyncSession = Depends(get_db)
 ):

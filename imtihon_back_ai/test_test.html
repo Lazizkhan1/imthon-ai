@@ -373,11 +373,6 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="wsUrl">WebSocket URL:</label>
-                    <input type="text" id="wsUrl" value="wss://imtihon.divspan.uz/imtihon/ai/ws">
-                </div>
-
-                <div class="form-group">
                     <label for="sessionId">Session ID:</label>
                     <input type="text" id="sessionId" placeholder="exam_session_123">
                 </div>
@@ -463,17 +458,14 @@
             const formData = new FormData();
             formData.append('student_id', studentId);
             formData.append('image', imageFile);
-
             try {
                 updateStatus('Registering student...', 'info');
-
-                const response = await fetch('https://imtihon.divspan.uz/imtihon/ai/student/register?student_id={}', {
+                const apiUrl = `${window.location.origin}/imtihon/ai/student/register?student_id=` + encodeURIComponent(studentId);
+                const response = await fetch(apiUrl, {
                     method: 'POST',
                     body: formData
                 });
-
                 const result = await response.json();
-
                 if (response.ok) {
                     updateStatus(`Registration successful: ${result.message}`, 'success');
                     addLog(`✅ Student ${studentId} registered successfully`);
@@ -529,12 +521,11 @@
         }
 
         function connectWebSocket() {
-            const wsUrl = document.getElementById('wsUrl').value.trim();
             const sessionId = document.getElementById('sessionId').value.trim();
             const studentId = document.getElementById('studentId').value.trim();
 
-            if (!wsUrl || !sessionId || !studentId) {
-                updateStatus('Please fill in all connection details', 'error');
+            if (!sessionId || !studentId) {
+                updateStatus('Please fill in session ID and student ID', 'error');
                 return;
             }
 
@@ -544,13 +535,23 @@
             }
 
             try {
-                // Construct the proper URL with query parameters
-                const fullUrl = `${wsUrl}?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
+                // Build websocket URL from current origin (works behind Docker/Nginx)
+                // origin: http(s)://host(:port)  ->  ws(s)://host(:port)
+                const origin = window.location.origin;
+                const wsBase = origin.startsWith('https://')
+                    ? origin.replace('https://', 'wss://')
+                    : origin.replace('http://', 'ws://');
+
+                // IMPORTANT: FastAPI websocket route is mounted under Nginx at /imtihon/ai/
+                const wsPath = '/imtihon/ai/ws';
+                const fullUrl = `${wsBase}${wsPath}?session_id=${encodeURIComponent(sessionId)}&student_id=${encodeURIComponent(studentId)}`;
+
                 console.log('Connecting to WebSocket:', fullUrl);
                 addLog(`🔗 Connecting to: ${fullUrl}`);
 
                 websocket = new WebSocket(fullUrl);
-
+                // Ensure binary frames arrive as ArrayBuffer (so we don’t accidentally treat them as text)
+                websocket.binaryType = 'arraybuffer';
 
                 websocket.onopen = function () {
                     updateStatus('Connected - Face verification in progress...', 'info');
@@ -562,32 +563,55 @@
                     // Start sending frames
                     startFrameCapture();
                 };
-
-                websocket.onmessage = function (event) {
-                    if (event.data instanceof ArrayBuffer) {
-                        // Received processed frame - display it
-                        const blob = new Blob([event.data], { type: 'image/jpeg' });
-                        const url = URL.createObjectURL(blob);
-                        const img = new Image();
-                        img.onload = function () {
-                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                            URL.revokeObjectURL(url);
-                        };
-                        img.src = url;
-                    } else {
-                        // Received text message (status updates)
-                        try {
+                let a = 0;
+                websocket.onmessage = async function (event) {
+                    // event.data can be: string (text), ArrayBuffer (binary), or Blob (binary)
+                    try {
+                        if (typeof event.data === 'string') {
                             const data = JSON.parse(event.data);
                             handleStatusMessage(data);
-                        } catch (e) {
-                            addLog(`📨 Message: ${event.data}`);
+                            return;
                         }
+
+                        // If the browser still gives us a Blob, convert it to ArrayBuffer
+                        if (event.data instanceof Blob) {
+                            const ab = await event.data.arrayBuffer();
+                            const blob = new Blob([ab], { type: 'image/jpeg' });
+                            const url = URL.createObjectURL(blob);
+                            const img = new Image();
+                            img.onload = function () {
+                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                URL.revokeObjectURL(url);
+                            };
+                            img.src = url;
+                            return;
+                        }
+
+                        if (event.data instanceof ArrayBuffer) {
+                            // Received processed frame - display it
+                            const blob = new Blob([event.data], { type: 'image/jpeg' });
+                            const url = URL.createObjectURL(blob);
+                            const img = new Image();
+                            img.onload = function () {
+                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                URL.revokeObjectURL(url);
+                            };
+                            img.src = url;
+                            return;
+                        }
+
+                        // Fallback: log unknown types
+                        addLog(`📨 Unknown message type: ${Object.prototype.toString.call(event.data)}`);
+                    } catch (e) {
+                        if (a++ < 5) console.error('Error parsing/handling message:', e, 'Data:', event.data);
+                        addLog(`📨 Message: ${String(event.data)}`);
                     }
                 };
 
                 websocket.onerror = function (error) {
-                    updateStatus('WebSocket error occurred', 'error');
-                    addLog(`❌ WebSocket error: ${error}`);
+                    updateStatus('WebSocket error occurred (check logs)', 'error');
+                    // Browsers don’t expose detailed WS error info; 1006 usually means handshake/proxy issue.
+                    addLog('❌ WebSocket error (likely handshake/proxy issue)');
                     console.error('WebSocket error:', error);
                 };
 
@@ -602,7 +626,10 @@
                         frameInterval = null;
                     }
 
-                    addLog(`🔌 Connection closed: ${event.code} - ${event.reason}`);
+                    addLog(`🔌 Connection closed: ${event.code} - ${event.reason || '(no reason)'}`);
+                    if (event.code === 1006) {
+                        addLog('ℹ️ Code 1006 usually means the reverse proxy didn\'t upgrade the connection or the upstream closed during handshake.');
+                    }
                 };
 
             } catch (error) {
@@ -610,6 +637,7 @@
                 addLog(`❌ Connection error: ${error.message}`);
             }
         }
+
         function handleStatusMessage(data) {
             const { status, message } = data;
 

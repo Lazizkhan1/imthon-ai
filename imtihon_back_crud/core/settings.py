@@ -133,7 +133,7 @@ DATABASES = {
         "NAME": os.getenv("DB_NAME", "imtihon_db"),
         "USER": os.getenv("DB_USER", "imtihon_user"),
         "PASSWORD": os.getenv("DB_PASSWORD", "imtihon_pass"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
+        "HOST": os.getenv("DB_HOST", "postgres_django"),
         "PORT": os.getenv("DB_PORT", "5432"),
     }
 }

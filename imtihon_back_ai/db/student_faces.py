@@ -3,9 +3,7 @@ Student faces database models
 """
 
 from sqlalchemy import Column, Integer, String
-from sqlalchemy.orm import declarative_base
 from pgvector.sqlalchemy import Vector
-import numpy as np
 
 from config.database import Base
 
@@ -15,7 +13,8 @@ class StudentFaces(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String, unique=True, index=True)
-    embedding = Column(Vector(512), nullable=False)
+    # face_recognition produces 128-D embeddings
+    embedding = Column(Vector(128), nullable=False)
 
     def __repr__(self):
-        return f"<StudentFaces(student_id='{self.student_id}', embedding_dim=512)>"
+        return f"<StudentFaces(student_id='{self.student_id}', embedding_dim=128)>"

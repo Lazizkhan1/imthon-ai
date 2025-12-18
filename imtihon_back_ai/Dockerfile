@@ -42,4 +42,7 @@ RUN pip install onnxruntime-gpu --timeout 120 --retries 5
 
 COPY . .
 
-CMD ["gunicorn", "main:app", "--workers", "4", "--worker-class", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8001"]
+# Ensure entrypoint is executable
+RUN chmod +x /app/docker-entrypoint.sh
+
+CMD ["/app/docker-entrypoint.sh"]
